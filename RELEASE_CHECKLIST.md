@@ -1,12 +1,13 @@
-# SwiftMediaMetadata 3.1.4 release checklist
+# SwiftMediaMetadata 3.1.5 release checklist
 
-- [x] Fragmented MP4/MOV (`mvex` + top-level `moof`): fragment samples count
-  toward track duration, frame count, average frame rate and bitrate; `mehd`
-  sets the movie duration when present.
-- [x] Verified against ffprobe on ffmpeg `frag_keyframe`, `empty_moov`,
-  `default_base_moof` and `separate_moof` files and a 320-second yt-dlp-rs
-  growing-file YouTube recording: durations, frame counts and bitrates match.
-- [x] Set CLI version, README and changelog to 3.1.4.
+- [x] Accept JPEG APP1 `"Exif\0\0"`-prefixed, full-APP1-prefixed, and
+  ISOBMFF-offset-prefixed WebP `EXIF` chunks (as well as empty `"Exif\0\0"` and
+  all-zero placeholder chunks) when reading WebP EXIF and extracting thumbnails,
+  while continuing to write spec-compliant bare-TIFF `EXIF` chunks.
+- [x] Added regression unit tests covering prefixed, bare-TIFF, odd-padded,
+  empty-placeholder, and malformed WebP `EXIF` chunks, plus GPS write/export
+  round trips.
+- [x] Set CLI version, README and changelog to 3.1.5.
 - [x] Run complete release preflight on the final release tree.
 - [ ] Merge the reviewed release changes into `main` before tagging. The release
   workflow rejects tags whose commits are not in `main`'s history.

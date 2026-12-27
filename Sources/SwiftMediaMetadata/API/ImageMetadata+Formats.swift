@@ -136,8 +136,8 @@ extension ImageMetadata {
         return try HEIFWriter.write(file, exif: exif, xmp: xmp)
     }
 
-    func writeWebP(_ file: WebPFile) throws -> Data {
-        return try WebPWriter.write(file, exif: exif, xmp: xmp, iccProfile: iccProfile)
+    func writeWebP(_ file: WebPFile, warnings: inout [String]) throws -> Data {
+        return try WebPWriter.write(file, exif: exif, xmp: xmp, iccProfile: iccProfile, warnings: &warnings)
     }
 
     func writeCR3(_ file: CR3File) throws -> Data {

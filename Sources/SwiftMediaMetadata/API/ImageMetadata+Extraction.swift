@@ -108,8 +108,10 @@ extension ImageMetadata {
 
         case .webp(let file):
             guard let chunk = file.findChunk("EXIF") else { return nil }
-            guard offset >= 0, offset + length <= chunk.data.count else { return nil }
-            return chunk.data[chunk.data.startIndex + offset ..< chunk.data.startIndex + offset + length]
+            guard let tiffStart = (try? WebPParser.exifTIFFStartOffset(in: chunk.data)) ?? nil else { return nil }
+            let absOffset = tiffStart + offset
+            guard absOffset >= 0, absOffset + length <= chunk.data.count else { return nil }
+            return chunk.data[chunk.data.startIndex + absOffset ..< chunk.data.startIndex + absOffset + length]
 
         case .cr3(let file):
             // CR3 thumbnails are in THMB box (already extracted during parsing)
