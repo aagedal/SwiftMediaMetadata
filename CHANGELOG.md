@@ -6,6 +6,23 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 Version numbers follow [Semantic Versioning](https://semver.org/) and track
 the CLI; the library target follows the same numbering.
 
+## [3.1.5] — 2026-12-27
+
+### Fixed
+
+- WebP `EXIF` chunks prefixed with a 6-byte JPEG APP1 `"Exif\0\0"` header (as
+  written by ImageIO, Pillow, ImageMagick, and several `libwebp` pipelines),
+  a 10-byte full JPEG APP1 header (`FF E1 <len> Exif\0\0`), or a 4-byte
+  ISOBMFF offset prefix now read and round-trip cleanly instead of failing with
+  `MetadataError.invalidTIFFHeader` ("Invalid TIFF header"). Empty `"Exif\0\0"`
+  and all-zero placeholder `EXIF` chunks are treated as absent EXIF so GPS and
+  EXIF metadata can be written to those files; written WebP `EXIF` chunks
+  continue to be normalized to spec-compliant bare TIFF bytes.
+- WebP EXIF thumbnail extraction (`extractThumbnail()`) now offsets IFD1
+  thumbnail offsets by the detected TIFF header start offset, and `WebPWriter`
+  deduplicates repeated metadata chunks, preserves `VP8X` / alpha flags for
+  `ALPH` and animated alpha images, and forwards non-fatal EXIF write warnings.
+
 ## [3.1.4] — 2026-11-17
 
 ### Fixed

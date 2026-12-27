@@ -146,7 +146,7 @@ extension ImageMetadata {
         case .heif(let file):
             return try writeHEIF(file)
         case .webp(let file):
-            return try writeWebP(file)
+            return try writeWebP(file, warnings: &warnings)
         case .cr3(let file):
             return try writeCR3(file)
         case .pdf(let file):

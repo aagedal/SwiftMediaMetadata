@@ -17,10 +17,17 @@ public struct WebPWriter: Sendable {
     /// Reconstruct a WebP file with updated metadata.
     public static func write(_ file: WebPFile, exif: ExifData?, xmp: XMPData?,
                              iccProfile: ICCProfile?) throws -> Data {
+        var warnings: [String] = []
+        return try write(file, exif: exif, xmp: xmp, iccProfile: iccProfile, warnings: &warnings)
+    }
+
+    /// Reconstruct a WebP file with updated metadata, collecting non-fatal write warnings.
+    public static func write(_ file: WebPFile, exif: ExifData?, xmp: XMPData?,
+                             iccProfile: ICCProfile?, warnings: inout [String]) throws -> Data {
         var chunks = file.chunks
 
-        // Update or remove EXIF chunk
-        updateChunk(&chunks, fourCC: "EXIF", data: exif.map { ExifWriter.writeTIFF($0) })
+        // Update or remove EXIF chunk (WebP spec requires bare TIFF bytes)
+        updateChunk(&chunks, fourCC: "EXIF", data: exif.map { ExifWriter.writeTIFF($0, warnings: &warnings) })
 
         // Update or remove XMP chunk (raw XML, no JPEG APP1 prefix)
         updateChunk(&chunks, fourCC: "XMP ", data: xmp.map { Data(XMPWriter.generateXML($0).utf8) })
@@ -36,7 +43,7 @@ public struct WebPWriter: Sendable {
 
     // MARK: - Private Helpers
 
-    /// Insert, update, or remove a chunk by FourCC.
+    /// Insert, update, or remove a chunk by FourCC (deduplicating any repeated chunks).
     private static func updateChunk(_ chunks: inout [WebPChunk], fourCC: String, data: Data?) {
         let existingIndex = chunks.firstIndex { $0.fourCC == fourCC }
 
@@ -44,13 +51,21 @@ public struct WebPWriter: Sendable {
             let chunk = WebPChunk(fourCC: fourCC, data: data)
             if let idx = existingIndex {
                 chunks[idx] = chunk
+                // Remove any duplicate chunks of the same FourCC after idx
+                var i = chunks.endIndex - 1
+                while i > idx {
+                    if chunks[i].fourCC == fourCC {
+                        chunks.remove(at: i)
+                    }
+                    i -= 1
+                }
             } else {
                 // Insert metadata chunks after the image data chunks
                 let insertIndex = findMetadataInsertIndex(chunks, for: fourCC)
                 chunks.insert(chunk, at: insertIndex)
             }
-        } else if let idx = existingIndex {
-            chunks.remove(at: idx)
+        } else {
+            chunks.removeAll { $0.fourCC == fourCC }
         }
     }
 
@@ -84,11 +99,18 @@ public struct WebPWriter: Sendable {
         let hasExif = chunks.contains { $0.fourCC == "EXIF" }
         let hasXMP = chunks.contains { $0.fourCC == "XMP " }
         let hasICC = chunks.contains { $0.fourCC == "ICCP" }
-        let hasAlpha = chunks.contains { $0.fourCC == "ALPH" }
-            || chunks.contains { $0.fourCC == "VP8L" } // VP8L can have alpha
+        let hasAlphaChunk = chunks.contains { $0.fourCC == "ALPH" }
         let hasAnimation = chunks.contains { $0.fourCC == "ANIM" }
+        let existingVP8XAlpha: Bool = {
+            guard let vp8x = chunks.first(where: { $0.fourCC == "VP8X" }),
+                  let firstByte = vp8x.data.first else { return false }
+            return (firstByte & VP8XFlags.alpha) != 0
+        }()
+        let hasAlpha = hasAlphaChunk
+            || chunks.contains { $0.fourCC == "VP8L" } // VP8L can have alpha
+            || (hasAnimation && existingVP8XAlpha)
 
-        let needsVP8X = hasExif || hasXMP || hasICC || hasAnimation
+        let needsVP8X = hasExif || hasXMP || hasICC || hasAnimation || hasAlphaChunk
 
         if !needsVP8X {
             // Remove VP8X if no extended features remain
